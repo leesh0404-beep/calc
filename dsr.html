@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DSR 계산기 (2026년 12월 기준, 참고용)</title>
+<style>
+  :root{--ink:#1d2433;--sub:#5b6475;--line:#e3e7ee;--bg:#f5f7fb;--accent:#1f5fd1;--warn:#b54708}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Pretendard","Apple SD Gothic Neo","Malgun Gothic",sans-serif}
+  main{max-width:560px;margin:0 auto;padding:20px 16px 40px}
+  h1{font-size:22px;margin:4px 0 2px}
+  .lead{color:var(--sub);margin:0 0 18px;font-size:14px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:14px}
+  .step{font-size:13px;font-weight:700;color:var(--accent);margin:0 0 10px}
+  label{display:block;font-weight:600;margin:12px 0 4px;font-size:15px}
+  .hint{font-size:13px;color:var(--sub);font-weight:400}
+  input,select{width:100%;font:inherit;padding:10px 12px;border:1px solid #cfd6e2;border-radius:10px;background:#fff}
+  input:focus,select:focus{outline:2px solid var(--accent);border-color:transparent}
+  .read{font-size:13px;color:var(--accent);min-height:1.2em;margin-top:2px}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .loan{border:1px dashed #cfd6e2;border-radius:12px;padding:12px;margin-top:12px;position:relative}
+  .loan h3{font-size:14px;margin:0;color:var(--sub)}
+  .loan label{margin-top:8px}
+  .del{position:absolute;top:8px;right:8px;border:0;background:none;color:var(--sub);font:inherit;font-size:13px;cursor:pointer;padding:4px 8px}
+  .add{width:100%;margin-top:12px;padding:10px;border:1px solid var(--accent);color:var(--accent);background:#fff;border-radius:10px;font:inherit;font-weight:600;cursor:pointer}
+  table{width:100%;border-collapse:collapse;font-size:15px}
+  td{padding:9px 0;border-bottom:1px solid var(--line)}
+  td:last-child{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+  tr.minus td:first-child::before{content:"− ";color:var(--sub)}
+  tr.sum td{font-weight:700}
+  tr.total td{font-weight:800;font-size:18px;color:var(--accent);border-bottom:0;padding-top:14px}
+  .warn{background:#fff6ed;border:1px solid #f9dbaf;color:var(--warn);border-radius:10px;padding:10px 12px;font-size:14px;margin-top:12px}
+  .note{font-size:13px;color:var(--sub)}
+  .note a{color:var(--accent)}
+  [hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <h1>DSR 계산기</h1>
+  <p class="lead">연소득 × 규제비율 − 기존 대출 연 원리금 = 신규 대출 연 원리금 여력 · 2026년 12월 기준 참고용</p>
+
+  <section class="card">
+    <p class="step">1단계 · 연소득과 업권</p>
+    <label for="income">연소득 <span class="hint">세전 1년 소득 (원)</span></label>
+    <input id="income" class="money" inputmode="numeric" placeholder="예: 50,000,000">
+    <div class="read" data-for="income"></div>
+    <label for="limit">대출 받을 곳</label>
+    <select id="limit">
+      <option value="0.4">은행 (DSR 40%)</option>
+      <option value="0.5">제2금융권 (DSR 50%)</option>
+    </select>
+  </section>
+
+  <section class="card">
+    <p class="step">2단계 · 기존 대출 (대출마다 한 줄씩)</p>
+    <p class="hint" style="margin:0">없으면 비워 두세요. 대출 계약서나 은행 앱에서 잔액·금리·남은 만기를 확인합니다.</p>
+    <div id="loans"></div>
+    <button type="button" class="add" id="addLoan">+ 기존 대출 추가</button>
+  </section>
+
+  <section class="card">
+    <p class="step">3단계 · 새로 받을 대출</p>
+    <div class="row">
+      <div><label for="nRate">금리 (연 %)</label><input id="nRate" inputmode="decimal" placeholder="예: 4.2"></div>
+      <div><label for="nYears">만기 (년)</label><input id="nYears" inputmode="numeric" placeholder="예: 30"></div>
+    </div>
+    <label for="nType">상환방식</label>
+    <select id="nType">
+      <option value="eq">원리금균등</option>
+      <option value="prin">원금균등</option>
+      <option value="bullet">만기일시 (신용대출, 산정 만기 5년)</option>
+    </select>
+    <label for="stress">스트레스 금리 <span class="hint">한도 계산에만 더함</span></label>
+    <select id="stress">
+      <option value="0">적용 안 함</option>
+      <option value="1.5" selected>기본 1.50% (2026.6.30 공시)</option>
+      <option value="3">수도권·규제지역 주담대 하한 3.0%</option>
+      <option value="0.75">지방 비규제지역 주담대 변동형 0.75%p</option>
+    </select>
+  </section>
+
+  <section class="card" aria-live="polite">
+    <p class="step">4단계 · 계산 결과</p>
+    <table>
+      <tr><td id="capLabel">연 원리금 상한</td><td id="cap">-</td></tr>
+      <tr class="minus"><td>기존 대출 연 원리금</td><td id="exist">-</td></tr>
+      <tr class="sum"><td>신규 대출 연 원리금 여력</td><td id="room">-</td></tr>
+      <tr><td>지금 DSR</td><td id="dsrNow">-</td></tr>
+      <tr><td id="calcRateLabel">한도 계산 금리</td><td id="calcRate">-</td></tr>
+      <tr class="total"><td>신규 대출 한도 (추정)</td><td id="max">-</td></tr>
+    </table>
+    <div class="warn" id="warn" hidden></div>
+  </section>
+
+  <p class="note">이 계산기는 금융위원회의 DSR 정의를 풀어 쓴 어림 계산입니다. 기존 대출의 원리금은 첫 1년 상환액 기준이고,
+  만기일시 신용대출은 산정 만기 5년, 그 밖의 일시상환은 남은 만기(최대 10년)로 나눕니다. 기존 대출에는 스트레스 금리를 더하지 않습니다.
+  인정 소득, 스트레스 금리 적용 방식, LTV 등 다른 규제에 따라 실제 한도는 달라지며, 최종 한도는 은행 심사가 정합니다.
+  스트레스 금리는 <a href="https://portal.kfb.or.kr/fingoods/stress_loan.php" target="_blank" rel="noopener">은행연합회 소비자포털</a> 공시를 확인하세요.</p>
+</main>
+
+<template id="loanTpl">
+  <div class="loan">
+    <h3>기존 대출</h3>
+    <button type="button" class="del" aria-label="이 대출 삭제">삭제</button>
+    <label>종류</label>
+    <select class="kind">
+      <option value="mort">주택담보대출</option>
+      <option value="credit">신용대출</option>
+      <option value="other">카드론·기타</option>
+    </select>
+    <label>대출 잔액 <span class="hint">남은 원금 (원)</span></label>
+    <input class="bal money" inputmode="numeric" placeholder="예: 100,000,000">
+    <div class="read"></div>
+    <div class="row">
+      <div><label>금리 (연 %)</label><input class="rate" inputmode="decimal" placeholder="예: 4.5"></div>
+      <div><label>남은 만기 (년)</label><input class="years" inputmode="numeric" placeholder="예: 20"></div>
+    </div>
+    <label>상환방식</label>
+    <select class="type">
+      <option value="eq">원리금균등</option>
+      <option value="prin">원금균등</option>
+      <option value="bullet">만기일시</option>
+    </select>
+  </div>
+</template>
+
+<script>
+// 원리금균등: 월 상환액 × 12
+function annualEq(P, ratePct, years) {
+  const r = ratePct / 100 / 12, n = years * 12;
+  return r ? P * r / (1 - Math.pow(1 + r, -n)) * 12 : P / years;
+}
+// 원금균등: 첫 1년(12회) 원금 + 이자 합계
+const annualPrin = (P, ratePct, years) => {
+  const n = years * 12, r = ratePct / 100 / 12;
+  return 12 * P / n + P * r * (12 - 66 / n);
+};
+// 만기일시: 원금 ÷ 산정 만기 + 1년 이자
+const annualBullet = (P, ratePct, years) => P / years + P * ratePct / 100;
+
+function annualOf(type, P, ratePct, years) {
+  if (type === "eq") return annualEq(P, ratePct, years);
+  if (type === "prin") return annualPrin(P, ratePct, years);
+  return annualBullet(P, ratePct, years);
+}
+// 연 원리금 A로 빌릴 수 있는 원금: 세 방식 모두 원금에 비례하므로 1원당 연 상환액으로 나눈다
+const maxPrincipal = (A, type, ratePct, years) => A / annualOf(type, 1, ratePct, years);
+
+// 글의 예시 확인 (금융위원회 카드뉴스): 소득 5천만, 30년 원리금균등 4.2% → 3.41억 / 스트레스 1.5% → 2.87억
+console.assert(Math.round(maxPrincipal(2e7, "eq", 4.2, 30) / 1e6) === 341, "예시1 불일치");
+console.assert(Math.round(maxPrincipal(2e7, "eq", 5.7, 30) / 1e6) === 287, "예시2 불일치");
+// 소득 1억, 5.5% 5년 만기일시 신용대출 → 2단계(0.75%) 1.52억 / 3단계(1.5%) 1.48억
+console.assert(Math.round(maxPrincipal(4e7, "bullet", 6.25, 5) / 1e6) === 152, "예시3 불일치");
+console.assert(Math.round(maxPrincipal(4e7, "bullet", 7.0, 5) / 1e6) === 148, "예시4 불일치");
+
+const $ = id => document.getElementById(id);
+const won = n => Math.floor(n).toLocaleString("ko-KR") + "원";
+const toNum = el => Number(el.value.replace(/[^\d]/g, "")) || 0;
+const toDec = el => parseFloat(el.value.replace(/[^\d.]/g, "")) || 0;
+function korean(n) {
+  if (!n) return "";
+  const eok = Math.floor(n / 1e8), man = Math.floor(n % 1e8 / 1e4), rest = n % 1e4;
+  return [eok && eok.toLocaleString() + "억", man && man.toLocaleString() + "만", rest && rest.toLocaleString()]
+    .filter(Boolean).join(" ") + " 원";
+}
+
+function existingAnnual(warn) {
+  let sum = 0;
+  document.querySelectorAll(".loan").forEach((el, i) => {
+    const P = toNum(el.querySelector(".bal")), rate = toDec(el.querySelector(".rate"));
+    let years = toNum(el.querySelector(".years"));
+    const type = el.querySelector(".type").value, kind = el.querySelector(".kind").value;
+    if (!P) return;
+    if (type === "bullet") years = kind === "credit" ? 5 : Math.min(years || 10, 10);
+    if (!years) { warn.push(`기존 대출 ${i + 1}의 남은 만기를 넣어 주세요.`); return; }
+    sum += annualOf(type, P, rate, years);
+  });
+  return sum;
+}
+
+function update() {
+  document.querySelectorAll(".money").forEach(el => {
+    const read = el.nextElementSibling;
+    if (read && read.classList.contains("read")) read.textContent = korean(toNum(el));
+  });
+  const warn = [];
+  const income = toNum($("income")), ratio = Number($("limit").value);
+  const exist = existingAnnual(warn);
+  const ids = ["cap", "exist", "room", "dsrNow", "calcRate", "max"];
+  if (!income) { ids.forEach(i => $(i).textContent = "-"); showWarn(warn); return; }
+
+  const cap = income * ratio, room = Math.max(cap - exist, 0);
+  $("capLabel").textContent = `연 원리금 상한 (${ratio * 100}%)`;
+  $("cap").textContent = won(cap);
+  $("exist").textContent = won(exist);
+  $("room").textContent = won(room);
+  $("dsrNow").textContent = (exist / income * 100).toFixed(1) + "%";
+  if (exist >= cap) warn.push("기존 대출만으로 DSR 한도를 채워 신규 대출 여력이 없습니다.");
+
+  const nRate = toDec($("nRate")), nType = $("nType").value, stress = Number($("stress").value);
+  const nYears = nType === "bullet" ? 5 : toNum($("nYears"));
+  const calcRate = nRate + stress;
+  $("calcRate").textContent = nRate ? `${calcRate.toFixed(2)}%` : "-";
+  $("calcRateLabel").textContent = stress ? `한도 계산 금리 (${nRate || 0}% + 스트레스 ${stress}%)` : "한도 계산 금리";
+  $("max").textContent = nRate && nYears ? won(Math.floor(maxPrincipal(room, nType, calcRate, nYears) / 1e4) * 1e4) : "-";
+  showWarn(warn);
+}
+function showWarn(warn) { $("warn").hidden = !warn.length; $("warn").textContent = warn.join(" "); }
+
+function bind(root) {
+  root.querySelectorAll(".money").forEach(el => el.addEventListener("input", () => {
+    const n = toNum(el); el.value = n ? n.toLocaleString("ko-KR") : "";
+  }));
+  root.querySelectorAll("input,select").forEach(el => el.addEventListener("input", update));
+}
+$("addLoan").addEventListener("click", () => {
+  const node = $("loanTpl").content.firstElementChild.cloneNode(true);
+  node.querySelector(".del").addEventListener("click", () => { node.remove(); renumber(); update(); });
+  $("loans").appendChild(node);
+  bind(node); renumber();
+});
+function renumber() { document.querySelectorAll(".loan h3").forEach((h, i) => h.textContent = `기존 대출 ${i + 1}`); }
+bind(document);
+</script>
+</body>
+</html>
