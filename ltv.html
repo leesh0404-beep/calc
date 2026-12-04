@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LTV 계산기 (2026년 12월 기준, 참고용)</title>
+<style>
+  :root{--ink:#1d2433;--sub:#5b6475;--line:#e3e7ee;--bg:#f5f7fb;--accent:#1f5fd1;--warn:#b54708}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Pretendard","Apple SD Gothic Neo","Malgun Gothic",sans-serif}
+  main{max-width:560px;margin:0 auto;padding:20px 16px 40px}
+  h1{font-size:22px;margin:4px 0 2px}
+  .lead{color:var(--sub);margin:0 0 18px;font-size:14px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:14px}
+  .step{font-size:13px;font-weight:700;color:var(--accent);margin:0 0 10px}
+  label{display:block;font-weight:600;margin:12px 0 4px;font-size:15px}
+  .card > label:first-of-type{margin-top:0}
+  .hint{font-size:13px;color:var(--sub);font-weight:400}
+  input,select{width:100%;font:inherit;padding:10px 12px;border:1px solid #cfd6e2;border-radius:10px;background:#fff}
+  input:focus,select:focus{outline:2px solid var(--accent);border-color:transparent}
+  .read{font-size:13px;color:var(--accent);min-height:1.2em;margin-top:2px}
+  .small{font-size:13px;color:var(--sub);margin:6px 0 0}
+  table{width:100%;border-collapse:collapse;font-size:15px}
+  td{padding:9px 0;border-bottom:1px solid var(--line)}
+  td:last-child{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+  tr.minus td:first-child::before{content:"− ";color:var(--sub)}
+  tr.sum td{font-weight:700}
+  tr.total td{font-weight:800;font-size:18px;color:var(--accent);border-bottom:0;padding-top:14px}
+  .warn{background:#fff6ed;border:1px solid #f9dbaf;color:var(--warn);border-radius:10px;padding:10px 12px;font-size:14px;margin-top:12px}
+  .next{display:block;margin-top:12px;padding:12px;border-radius:10px;background:#eef3fc;color:var(--accent);text-decoration:none;font-weight:600;font-size:15px;text-align:center}
+  .note{font-size:13px;color:var(--sub)}
+  .note a{color:var(--accent)}
+  [hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <h1>LTV 계산기</h1>
+  <p class="lead">집값 × LTV − 기존 대출 → 가격별 한도와 비교 · 2026년 12월 기준 참고용</p>
+
+  <section class="card">
+    <p class="step">1단계 · 대출 목적과 지역</p>
+    <label for="purpose">대출 목적</label>
+    <select id="purpose">
+      <option value="buy">주택 구입</option>
+      <option value="other">생활안정자금 등 (가격별 한도 없음)</option>
+    </select>
+    <label for="region">집이 있는 곳</label>
+    <select id="region">
+      <option value="reg">규제지역 (서울 전역·경기 일부)</option>
+      <option value="metro">수도권 비규제지역</option>
+      <option value="etc">그 밖의 지역</option>
+    </select>
+    <p class="small">경기 규제지역: 과천·광명·의왕·하남·구리, 수원 영통·장안·팔달구, 성남 분당·수정·중원구, 안양 동안구, 용인 수지·기흥구, 화성 동탄구</p>
+    <label for="ltv">적용 LTV</label>
+    <select id="ltv">
+      <option value="auto">지역 기준 (규제 40% · 비규제 70%)</option>
+      <option value="70">생애최초 구입 70%</option>
+      <option value="0">수도권 다주택자 구입 0%</option>
+      <option value="custom">직접 입력</option>
+    </select>
+    <input id="ltvCustom" inputmode="decimal" placeholder="예: 50 (%)" hidden style="margin-top:8px">
+  </section>
+
+  <section class="card">
+    <p class="step">2단계 · 집값과 기존 대출 (원)</p>
+    <label for="price">집값 <span class="hint">은행이 인정하는 시세</span></label>
+    <input id="price" class="money" inputmode="numeric" placeholder="예: 1,000,000,000">
+    <div class="read"></div>
+    <label for="senior">기존 대출 <span class="hint">같은 집 담보 대출 잔액 합계</span></label>
+    <input id="senior" class="money" inputmode="numeric" placeholder="없으면 0">
+    <div class="read"></div>
+    <label for="deduct">임차보증금 공제 <span class="hint">임차인이 있을 때, 은행에 물어본 금액</span></label>
+    <input id="deduct" class="money" inputmode="numeric" placeholder="모르면 비워 두기">
+    <div class="read"></div>
+  </section>
+
+  <section class="card" aria-live="polite">
+    <p class="step">3단계 · 계산 결과</p>
+    <table>
+      <tr><td id="ltvLabel">집값 × LTV</td><td id="gross">-</td></tr>
+      <tr class="minus"><td>기존 대출</td><td id="seniorOut">-</td></tr>
+      <tr class="minus"><td>임차보증금 공제</td><td id="deductOut">-</td></tr>
+      <tr class="sum"><td>LTV상 한도</td><td id="byLtv">-</td></tr>
+      <tr><td>가격별 한도</td><td id="cap">-</td></tr>
+      <tr class="total"><td>대출 상한 (추정)</td><td id="max">-</td></tr>
+    </table>
+    <div class="warn" id="warn" hidden></div>
+    <a class="next" href="https://leesh0404-beep.github.io/calc/dsr.html" target="_blank" rel="noopener">다음 단계: 소득으로 DSR 한도 계산하기 →</a>
+  </section>
+
+  <p class="note">LTV상 한도는 LTV로 계산한 금액에서 같은 집의 기존 대출과 임차보증금 공제를 뺀 값입니다. 수도권·규제지역 주택구입용 대출에는 주택가격별 한도
+  (15억 원 이하 6억 원, 15억 원 초과~25억 원 이하 4억 원, 25억 원 초과 2억 원)를 함께 적용해 더 적은 쪽을 보여 줍니다.
+  중도금·이주비 대출, 정책대출, 경과규정은 반영하지 않습니다. 실제 대출액은 은행이 인정하는 시세, 공제 방식, DSR 심사에 따라 더 줄어들 수 있으며 최종 한도는 은행 심사가 정합니다.
+  기준: <a href="https://www.korea.kr/multi/visualNewsView.do?newsId=148951581" target="_blank" rel="noopener">10.15 대출수요 관리 강화 방안(정책브리핑)</a></p>
+</main>
+
+<script>
+// 수도권·규제지역 주택구입 주담대 가격별 한도 (2025.10.16 시행)
+const priceCap = price => price <= 15e8 ? 6e8 : price <= 25e8 ? 4e8 : 2e8;
+
+function calc({ price, ltvPct, senior, deduct, capApplies }) {
+  const gross = Math.floor(price * ltvPct / 100);
+  const byLtv = Math.max(gross - senior - deduct, 0);
+  const cap = capApplies ? priceCap(price) : null;
+  return { gross, byLtv, cap, max: cap === null ? byLtv : Math.min(byLtv, cap) };
+}
+
+// 글의 예시: 규제지역 10억, 기존 대출 1.5억 → 2.5억 / 대출 없이 구입 → 4억 / 20억 구입 → 4억 / 30억 구입 → 2억
+console.assert(calc({ price: 1e9, ltvPct: 40, senior: 1.5e8, deduct: 0, capApplies: false }).max === 2.5e8, "예시1");
+console.assert(calc({ price: 1e9, ltvPct: 40, senior: 0, deduct: 0, capApplies: true }).max === 4e8, "예시2");
+console.assert(calc({ price: 2e9, ltvPct: 40, senior: 0, deduct: 0, capApplies: true }).max === 4e8, "예시3");
+console.assert(calc({ price: 3e9, ltvPct: 40, senior: 0, deduct: 0, capApplies: true }).max === 2e8, "예시4");
+
+const $ = id => document.getElementById(id);
+const won = n => Math.floor(n).toLocaleString("ko-KR") + "원";
+const toNum = el => Number(el.value.replace(/[^\d]/g, "")) || 0;
+function korean(n) {
+  if (!n) return "";
+  const eok = Math.floor(n / 1e8), man = Math.floor(n % 1e8 / 1e4), rest = n % 1e4;
+  return [eok && eok.toLocaleString() + "억", man && man.toLocaleString() + "만", rest && rest.toLocaleString()]
+    .filter(Boolean).join(" ") + " 원";
+}
+
+function update() {
+  document.querySelectorAll(".money").forEach(el => el.nextElementSibling.textContent = korean(toNum(el)));
+  const purpose = $("purpose").value, region = $("region").value, ltvSel = $("ltv").value;
+  $("ltvCustom").hidden = ltvSel !== "custom";
+  const ltvPct = ltvSel === "auto" ? (region === "reg" ? 40 : 70)
+    : ltvSel === "custom" ? Math.min(parseFloat($("ltvCustom").value) || 0, 100) : Number(ltvSel);
+  const warn = [];
+  if (ltvSel === "0" && region === "etc") warn.push("LTV 0%는 수도권 다주택자 주택 구입에 적용됩니다.");
+  if (purpose === "other") warn.push("생활안정자금 등은 대출 목적에 따라 적용 비율과 별도 한도가 달라질 수 있어 은행에 목적부터 말해야 합니다.");
+
+  const price = toNum($("price"));
+  const ids = ["gross", "seniorOut", "deductOut", "byLtv", "cap", "max"];
+  $("ltvLabel").textContent = `집값 × LTV ${ltvPct}%`;
+  if (!price) { ids.forEach(i => $(i).textContent = "-"); showWarn(warn); return; }
+
+  const capApplies = purpose === "buy" && region !== "etc";
+  const r = calc({ price, ltvPct, senior: toNum($("senior")), deduct: toNum($("deduct")), capApplies });
+  $("gross").textContent = won(r.gross);
+  $("seniorOut").textContent = won(toNum($("senior")));
+  $("deductOut").textContent = won(toNum($("deduct")));
+  $("byLtv").textContent = won(r.byLtv);
+  $("cap").textContent = r.cap === null ? "적용 안 됨" : won(r.cap);
+  $("max").textContent = won(r.max);
+  if (r.cap !== null && r.cap < r.byLtv) warn.push("집값이 높아 LTV보다 가격별 한도가 먼저 걸렸습니다.");
+  if (!r.byLtv) warn.push("기존 대출이 LTV 한도를 이미 채워 추가 대출 여력이 없습니다.");
+  showWarn(warn);
+}
+function showWarn(w) { $("warn").hidden = !w.length; $("warn").textContent = w.join(" "); }
+
+document.querySelectorAll(".money").forEach(el => el.addEventListener("input", () => {
+  const n = toNum(el); el.value = n ? n.toLocaleString("ko-KR") : "";
+}));
+document.querySelectorAll("input,select").forEach(el => el.addEventListener("input", update));
+update();
+</script>
+</body>
+</html>
