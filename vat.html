@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>부가세 계산기 (2026년 기준, 참고용)</title>
+<style>
+  :root{--ink:#1d2433;--sub:#5b6475;--line:#e3e7ee;--bg:#f5f7fb;--accent:#1f5fd1;--warn:#b54708}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Pretendard","Apple SD Gothic Neo","Malgun Gothic",sans-serif}
+  main{max-width:560px;margin:0 auto;padding:20px 16px 40px}
+  h1{font-size:22px;margin:4px 0 2px}
+  .lead{color:var(--sub);margin:0 0 18px;font-size:14px}
+  .tabs{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:14px}
+  .tabs button{font:inherit;font-size:14px;font-weight:600;padding:10px 4px;border:1px solid #cfd6e2;border-radius:10px;background:#fff;color:var(--sub);cursor:pointer}
+  .tabs button[aria-selected="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+  .card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:14px}
+  .step{font-size:13px;font-weight:700;color:var(--accent);margin:0 0 10px}
+  label{display:block;font-weight:600;margin:12px 0 4px;font-size:15px}
+  .card > label:first-of-type{margin-top:0}
+  .hint{font-size:13px;color:var(--sub);font-weight:400}
+  input,select{width:100%;font:inherit;padding:10px 12px;border:1px solid #cfd6e2;border-radius:10px;background:#fff}
+  input:focus,select:focus{outline:2px solid var(--accent);border-color:transparent}
+  .read{font-size:13px;color:var(--accent);min-height:1.2em;margin-top:2px}
+  table{width:100%;border-collapse:collapse;font-size:15px}
+  td{padding:9px 0;border-bottom:1px solid var(--line)}
+  td:last-child{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+  tr.minus td:first-child::before{content:"− ";color:var(--sub)}
+  tr.sum td{font-weight:700}
+  tr.total td{font-weight:800;font-size:18px;color:var(--accent);border-bottom:0;padding-top:14px}
+  tr.wrong td{color:var(--sub);font-size:14px;text-decoration:line-through}
+  .warn{background:#fff6ed;border:1px solid #f9dbaf;color:var(--warn);border-radius:10px;padding:10px 12px;font-size:14px;margin-top:12px}
+  .note{font-size:13px;color:var(--sub)}
+  .note a{color:var(--accent)}
+  [hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <h1>부가세 계산기</h1>
+  <p class="lead">공급가액 × 10% = 부가세 · 포함 금액 ÷ 1.1 = 공급가액 · 2026년 기준 참고용</p>
+
+  <div class="tabs" role="tablist">
+    <button role="tab" aria-selected="true" data-tab="fwd">공급가액 → 합계</button>
+    <button role="tab" aria-selected="false" data-tab="rev">포함 금액 → 나누기</button>
+    <button role="tab" aria-selected="false" data-tab="simple">간이과세자</button>
+  </div>
+
+  <section id="fwd">
+    <div class="card">
+      <p class="step">일반과세자 · 부가세 별도 금액에 10% 더하기</p>
+      <label for="supply">공급가액 <span class="hint">부가세를 빼고 적힌 금액 (원)</span></label>
+      <input id="supply" class="money" inputmode="numeric" placeholder="예: 100,000">
+      <div class="read"></div>
+    </div>
+    <div class="card" aria-live="polite">
+      <table>
+        <tr><td>공급가액</td><td id="fSupply">-</td></tr>
+        <tr><td>부가세 (10%)</td><td id="fVat">-</td></tr>
+        <tr class="total"><td>합계 (공급대가)</td><td id="fTotal">-</td></tr>
+      </table>
+    </div>
+  </section>
+
+  <section id="rev" hidden>
+    <div class="card">
+      <p class="step">일반과세자 · 부가세 포함 금액을 공급가액과 부가세로 나누기</p>
+      <label for="total">부가세 포함 금액 <span class="hint">견적서·영수증 합계 (원)</span></label>
+      <input id="total" class="money" inputmode="numeric" placeholder="예: 110,000">
+      <div class="read"></div>
+    </div>
+    <div class="card" aria-live="polite">
+      <table>
+        <tr><td>공급가액 (÷ 1.1, 원 단위 반올림)</td><td id="rSupply">-</td></tr>
+        <tr><td>부가세 (포함 금액 − 공급가액)</td><td id="rVat">-</td></tr>
+        <tr class="total"><td>합계 확인</td><td id="rCheck">-</td></tr>
+        <tr class="wrong"><td>틀린 계산: 포함 금액의 10%</td><td id="rWrong">-</td></tr>
+      </table>
+      <p class="note" id="rDiff"></p>
+    </div>
+  </section>
+
+  <section id="simple" hidden>
+    <div class="card">
+      <p class="step">간이과세자 · 1년 납부세액 어림</p>
+      <label for="sales">1년 매출 <span class="hint">부가세 포함 공급대가 (원)</span></label>
+      <input id="sales" class="money" inputmode="numeric" placeholder="예: 60,000,000">
+      <div class="read"></div>
+      <label for="biz">업종</label>
+      <select id="biz">
+        <option value="15">소매업·음식점업 (15%)</option>
+        <option value="20">제조업·농림어업·소화물 전문 운송업 (20%)</option>
+        <option value="25">숙박업 (25%)</option>
+        <option value="30">건설업·운수·창고업·정보통신업 등 (30%)</option>
+        <option value="40">금융·보험 관련 서비스업·부동산임대업 등 (40%)</option>
+      </select>
+      <label for="buy">공제받을 매입액 <span class="hint">세금계산서 등을 받은 공급대가 (원)</span></label>
+      <input id="buy" class="money" inputmode="numeric" placeholder="없으면 비워 두기">
+      <div class="read"></div>
+    </div>
+    <div class="card" aria-live="polite">
+      <table>
+        <tr><td id="sLabel">매출 × 부가가치율 × 10%</td><td id="sTax">-</td></tr>
+        <tr class="minus"><td>매입액 × 0.5%</td><td id="sDeduct">-</td></tr>
+        <tr class="total"><td>납부세액 (어림)</td><td id="sPay">-</td></tr>
+      </table>
+      <div class="warn" id="sWarn" hidden></div>
+    </div>
+  </section>
+
+  <p class="note">원 단위에서 반올림한 참고용 계산입니다. 실제 세금계산서에는 거래 서류에 적힌 금액이 우선합니다.
+  간이과세자 계산에는 신용카드 매출 세액공제 같은 다른 공제와 가산세가 빠져 있고, 업종 구분은 국세청 기준으로 다시 맞춰야 합니다.
+  기준: <a href="https://www.nts.go.kr/nts/cm/cntnts/cntntsView.do?cntntsId=7693&mi=2401" target="_blank" rel="noopener">국세청 부가가치세 안내</a></p>
+</main>
+
+<script>
+// 포함 금액 → 공급가액은 원 단위 반올림, 부가세는 포함 금액에서 빼서 합계가 어긋나지 않게 한다
+const split = total => { const supply = Math.round(total / 1.1); return { supply, vat: total - supply }; };
+const addVat = supply => { const vat = Math.round(supply * 0.1); return { vat, total: supply + vat }; };
+// 간이과세자: 공급대가 4,800만 원 미만이면 납부의무 면제 (부가가치세법 제69조)
+function simpleTax(sales, ratePct, buy) {
+  const tax = Math.round(sales * ratePct / 100 * 0.1), deduct = Math.round(buy * 0.005);
+  return { tax, deduct, pay: Math.max(tax - deduct, 0), exempt: sales > 0 && sales < 48e6 };
+}
+
+// 글의 예시와 같은지 확인
+console.assert(split(110000).supply === 100000 && split(110000).vat === 10000, "110,000");
+console.assert(split(55000).vat === 5000 && split(33000).vat === 3000, "55,000·33,000");
+console.assert(split(10000).supply === 9091 && split(10000).vat === 909, "10,000");
+console.assert(addVat(55200000).vat === 5520000 && addVat(55200000).total === 60720000, "5,520만");
+console.assert(simpleTax(6e7, 15, 0).tax === 900000, "소매업 6,000만");
+
+const $ = id => document.getElementById(id);
+const won = n => Math.round(n).toLocaleString("ko-KR") + "원";
+const toNum = el => Number(el.value.replace(/[^\d]/g, "")) || 0;
+function korean(n) {
+  if (!n) return "";
+  const eok = Math.floor(n / 1e8), man = Math.floor(n % 1e8 / 1e4), rest = n % 1e4;
+  return [eok && eok.toLocaleString() + "억", man && man.toLocaleString() + "만", rest && rest.toLocaleString()]
+    .filter(Boolean).join(" ") + " 원";
+}
+const show = (pairs, ok) => Object.entries(pairs).forEach(([id, v]) => $(id).textContent = ok ? v : "-");
+
+function update() {
+  document.querySelectorAll(".money").forEach(el => el.nextElementSibling.textContent = korean(toNum(el)));
+
+  const s = toNum($("supply")), f = addVat(s);
+  show({ fSupply: won(s), fVat: won(f.vat), fTotal: won(f.total) }, s);
+
+  const t = toNum($("total")), r = split(t), wrongVat = Math.round(t * 0.1);
+  show({ rSupply: won(r.supply), rVat: won(r.vat), rCheck: won(r.supply + r.vat), rWrong: `부가세 ${won(wrongVat)}` }, t);
+  $("rDiff").textContent = t && wrongVat !== r.vat
+    ? `포함 금액에 0.1을 곱하면 부가세가 ${won(wrongVat - r.vat)} 많게 나옵니다. 포함 금액은 1.1로 나누거나 11로 나눠 부가세를 구합니다.` : "";
+
+  const sales = toNum($("sales")), rate = Number($("biz").value), st = simpleTax(sales, rate, toNum($("buy")));
+  $("sLabel").textContent = `매출 × 부가가치율 ${rate}% × 10%`;
+  show({ sTax: won(st.tax), sDeduct: won(st.deduct), sPay: st.exempt ? "납부 면제" : won(st.pay) }, sales);
+  const w = [];
+  if (st.exempt) w.push("1년 공급대가가 4,800만 원 미만이면 납부의무가 면제됩니다. 신고는 다음 해 1월 25일까지 해야 합니다.");
+  if (sales >= 104e6) w.push("공급대가 1억 400만 원 이상이면 원칙적으로 일반과세자 기준입니다.");
+  $("sWarn").hidden = !w.length; $("sWarn").textContent = w.join(" ");
+}
+
+document.querySelectorAll(".tabs button").forEach(b => b.addEventListener("click", () => {
+  document.querySelectorAll(".tabs button").forEach(x => x.setAttribute("aria-selected", x === b));
+  ["fwd", "rev", "simple"].forEach(id => $(id).hidden = id !== b.dataset.tab);
+}));
+document.querySelectorAll(".money").forEach(el => el.addEventListener("input", () => {
+  const n = toNum(el); el.value = n ? n.toLocaleString("ko-KR") : "";
+}));
+document.querySelectorAll("input,select").forEach(el => el.addEventListener("input", update));
+update();
+</script>
+</body>
+</html>
